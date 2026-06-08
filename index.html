@@ -1,0 +1,485 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Image Converter &amp; Resizer — local &amp; private</title>
+<style>
+  :root {
+    --bg: #0f1115;
+    --panel: #171a21;
+    --panel-2: #1e222b;
+    --border: #2a2f3a;
+    --text: #e6e8ec;
+    --muted: #9aa3b2;
+    --accent: #5b8cff;
+    --accent-2: #3f6fe0;
+    --good: #34d399;
+    --danger: #f87171;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font: 15px/1.5 system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 32px 16px 64px;
+  }
+  header { text-align: center; margin-bottom: 24px; }
+  h1 { font-size: 24px; margin: 0 0 6px; letter-spacing: -0.02em; }
+  .sub { color: var(--muted); font-size: 13px; }
+  .sub b { color: var(--good); font-weight: 600; }
+  .wrap { width: 100%; max-width: 760px; }
+
+  .drop {
+    border: 2px dashed var(--border);
+    border-radius: 14px;
+    background: var(--panel);
+    padding: 40px 24px;
+    text-align: center;
+    cursor: pointer;
+    transition: border-color .15s, background .15s;
+  }
+  .drop:hover, .drop.over { border-color: var(--accent); background: var(--panel-2); }
+  .drop .big { font-size: 17px; font-weight: 600; }
+  .drop .small { color: var(--muted); font-size: 13px; margin-top: 6px; }
+  .drop svg { width: 40px; height: 40px; opacity: .7; margin-bottom: 10px; }
+
+  .panel {
+    margin: 20px 0;
+    padding: 16px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+  }
+  .controls { display: flex; flex-wrap: wrap; gap: 16px 20px; align-items: flex-end; }
+  .field { display: flex; flex-direction: column; gap: 6px; }
+  .field label { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+  select, button, input[type=number] { font: inherit; }
+  select, input[type=number] {
+    background: var(--panel-2);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 8px 10px;
+  }
+  select { min-width: 120px; }
+  input[type=number] { width: 96px; }
+  input[type=number]::-webkit-outer-spin-button,
+  input[type=number]::-webkit-inner-spin-button { opacity: .5; }
+  .quality { flex: 1; min-width: 170px; }
+  .quality .row { display: flex; align-items: center; gap: 10px; }
+  input[type=range] { flex: 1; accent-color: var(--accent); }
+  .qval { width: 38px; text-align: right; font-variant-numeric: tabular-nums; color: var(--muted); }
+  .disabled { opacity: .4; pointer-events: none; }
+
+  .divider { height: 1px; background: var(--border); margin: 16px 0; border: 0; }
+  .toggle-head { display: flex; align-items: center; gap: 10px; }
+  .toggle-head label { display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: 13px; color: var(--text); text-transform: none; letter-spacing: 0; }
+  input[type=checkbox] { width: 16px; height: 16px; accent-color: var(--accent); cursor: pointer; }
+  .hint { font-size: 12px; color: var(--muted); }
+  .resize-body { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-end; margin-top: 14px; }
+  .times { color: var(--muted); align-self: center; padding-bottom: 8px; }
+
+  button.primary {
+    background: var(--accent);
+    color: #fff;
+    border: none;
+    border-radius: 8px;
+    padding: 10px 18px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background .15s;
+  }
+  button.primary:hover { background: var(--accent-2); }
+  button.primary:disabled { opacity: .4; cursor: not-allowed; }
+  button.ghost {
+    background: transparent;
+    color: var(--muted);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 8px 14px;
+    cursor: pointer;
+  }
+  button.ghost:hover { color: var(--text); border-color: var(--accent); }
+  button.ghost:disabled { opacity: .4; cursor: not-allowed; }
+
+  .bar { display: flex; gap: 10px; align-items: center; margin: 16px 0; }
+  .bar .count { color: var(--muted); font-size: 13px; margin-right: auto; }
+
+  .list { display: flex; flex-direction: column; gap: 10px; }
+  .item {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 10px 12px;
+  }
+  .item img {
+    width: 52px; height: 52px;
+    object-fit: cover;
+    border-radius: 6px;
+    background: var(--panel-2);
+    flex: none;
+  }
+  .item .meta { min-width: 0; flex: 1; }
+  .item .name { font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .item .info { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .item .info .arrow { color: var(--accent); }
+  .item .info .saved { color: var(--good); }
+  .item .info .grew { color: var(--danger); }
+  .item .info .dim { color: var(--muted); }
+  .item .act { display: flex; gap: 8px; flex: none; }
+  .item .status { font-size: 12px; color: var(--muted); min-width: 64px; text-align: right; }
+
+  a.dl {
+    background: var(--panel-2);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 7px 12px;
+    text-decoration: none;
+    font-size: 13px;
+  }
+  a.dl:hover { border-color: var(--accent); }
+
+  footer { margin-top: 36px; color: var(--muted); font-size: 12px; text-align: center; }
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+  <header>
+    <h1>Image Converter &amp; Resizer</h1>
+    <div class="sub">Convert &amp; resize WebP · PNG · JPG. <b>100% local</b> — your images never leave this device.</div>
+  </header>
+
+  <div class="wrap">
+    <div class="drop" id="drop">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
+        <path d="M12 16V4m0 0L8 8m4-4l4 4" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M20 16v2a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-2" stroke-linecap="round"/>
+      </svg>
+      <div class="big">Drop images here or click to choose</div>
+      <div class="small">WebP, PNG, JPG, GIF, BMP — convert, resize, compress. Batch supported.</div>
+      <input type="file" id="file" class="hidden" accept="image/*" multiple />
+    </div>
+
+    <div class="panel">
+      <div class="controls">
+        <div class="field">
+          <label for="fmt">Convert to</label>
+          <select id="fmt">
+            <option value="image/png">PNG</option>
+            <option value="image/jpeg">JPG</option>
+            <option value="image/webp">WebP</option>
+          </select>
+        </div>
+        <div class="field quality" id="qualityWrap">
+          <label for="quality">Quality</label>
+          <div class="row">
+            <input type="range" id="quality" min="10" max="100" value="90" />
+            <span class="qval" id="qval">90%</span>
+          </div>
+        </div>
+        <div class="field">
+          <label for="target">Target max size</label>
+          <select id="target">
+            <option value="0">No limit</option>
+            <option value="5242880">5 MB</option>
+            <option value="2097152">2 MB</option>
+            <option value="1048576">1 MB</option>
+            <option value="512000">500 KB</option>
+            <option value="204800">200 KB</option>
+            <option value="102400">100 KB</option>
+          </select>
+        </div>
+      </div>
+
+      <hr class="divider" />
+
+      <div class="toggle-head">
+        <label><input type="checkbox" id="resizeOn" /> Resize images</label>
+        <span class="hint">fit within a box, aspect ratio kept, never upscaled</span>
+      </div>
+      <div class="resize-body disabled" id="resizeBody">
+        <div class="field">
+          <label for="maxW">Max width (px)</label>
+          <input type="number" id="maxW" min="1" placeholder="auto" value="1920" />
+        </div>
+        <span class="times">×</span>
+        <div class="field">
+          <label for="maxH">Max height (px)</label>
+          <input type="number" id="maxH" min="1" placeholder="auto" value="1080" />
+        </div>
+      </div>
+    </div>
+
+    <div class="bar hidden" id="bar">
+      <span class="count" id="count"></span>
+      <button class="primary" id="convertAll" disabled>Convert all</button>
+      <button class="ghost" id="downloadAll" disabled>Download all</button>
+      <button class="ghost" id="clear">Clear</button>
+    </div>
+
+    <div class="list" id="list"></div>
+  </div>
+
+  <footer>
+    Runs entirely in your browser — no uploads, no tracking, no account. Open source.
+  </footer>
+
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const drop = $('drop'), fileInput = $('file'), fmtSel = $('fmt');
+  const quality = $('quality'), qval = $('qval'), qualityWrap = $('qualityWrap');
+  const targetSel = $('target');
+  const resizeOn = $('resizeOn'), resizeBody = $('resizeBody'), maxW = $('maxW'), maxH = $('maxH');
+  const convertAll = $('convertAll'), list = $('list');
+  const bar = $('bar'), countEl = $('count'), downloadAll = $('downloadAll'), clearBtn = $('clear');
+
+  const EXT = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp' };
+  let items = [];
+  let nextId = 1;
+
+  const lossy = () => fmtSel.value === 'image/jpeg' || fmtSel.value === 'image/webp';
+
+  function syncControls() {
+    qualityWrap.classList.toggle('disabled', !lossy());
+    qval.textContent = quality.value + '%';
+    resizeBody.classList.toggle('disabled', !resizeOn.checked);
+  }
+  [fmtSel, quality, targetSel, resizeOn, maxW, maxH].forEach(el => {
+    el.addEventListener('input', () => { syncControls(); invalidateAll(); });
+    el.addEventListener('change', () => { syncControls(); invalidateAll(); });
+  });
+
+  // --- file intake ---
+  drop.addEventListener('click', () => fileInput.click());
+  fileInput.addEventListener('change', () => { addFiles(fileInput.files); fileInput.value = ''; });
+  ['dragenter','dragover'].forEach(e => drop.addEventListener(e, ev => {
+    ev.preventDefault(); drop.classList.add('over');
+  }));
+  ['dragleave','drop'].forEach(e => drop.addEventListener(e, ev => {
+    ev.preventDefault(); drop.classList.remove('over');
+  }));
+  drop.addEventListener('drop', ev => addFiles(ev.dataTransfer.files));
+
+  function addFiles(fileList) {
+    [...fileList].filter(f => f.type.startsWith('image/')).forEach(f => {
+      const item = { id: nextId++, file: f, url: URL.createObjectURL(f), converted: null };
+      items.push(item);
+      renderItem(item);
+    });
+    refreshUI();
+  }
+
+  function humanSize(b) {
+    if (b < 1024) return b + ' B';
+    if (b < 1024 * 1024) return (b / 1024).toFixed(1) + ' KB';
+    return (b / 1024 / 1024).toFixed(2) + ' MB';
+  }
+  const baseName = (name) => name.replace(/\.[^.]+$/, '');
+
+  function renderItem(item) {
+    const row = document.createElement('div');
+    row.className = 'item';
+    row.dataset.id = item.id;
+    row.innerHTML = `
+      <img src="${item.url}" alt="" />
+      <div class="meta">
+        <div class="name"></div>
+        <div class="info"></div>
+      </div>
+      <div class="status">ready</div>
+      <div class="act"></div>`;
+    row.querySelector('.name').textContent = item.file.name;
+    row.querySelector('.info').textContent = humanSize(item.file.size);
+    list.appendChild(row);
+    item.row = row;
+  }
+
+  function invalidateAll() {
+    items.forEach(it => {
+      if (it.converted) { URL.revokeObjectURL(it.converted.url); it.converted = null; }
+      updateRow(it, 'ready');
+    });
+    refreshUI();
+  }
+
+  function updateRow(item, status) {
+    if (!item.row) return;
+    item.row.querySelector('.status').textContent = status;
+    const info = item.row.querySelector('.info');
+    const act = item.row.querySelector('.act');
+    if (item.converted) {
+      const c = item.converted;
+      const delta = c.size - item.file.size;
+      const pct = item.file.size ? Math.round(Math.abs(delta) / item.file.size * 100) : 0;
+      const tag = delta <= 0
+        ? `<span class="saved">−${pct}%</span>`
+        : `<span class="grew">+${pct}%</span>`;
+      const dim = `<span class="dim">${c.w}×${c.h}</span>`;
+      info.innerHTML = `${humanSize(item.file.size)} <span class="arrow">→</span> ${humanSize(c.size)} ${tag} · ${dim}`;
+      act.innerHTML = `<a class="dl" download="${c.filename}" href="${c.url}">Download</a>`;
+    } else {
+      info.textContent = humanSize(item.file.size);
+      act.innerHTML = '';
+    }
+  }
+
+  function refreshUI() {
+    const done = items.filter(i => i.converted).length;
+    if (items.length) {
+      bar.classList.remove('hidden');
+      countEl.textContent = `${items.length} image${items.length>1?'s':''} · ${done} converted`;
+      convertAll.disabled = false;
+      downloadAll.disabled = done === 0;
+    } else {
+      bar.classList.add('hidden');
+    }
+  }
+
+  // --- decode ---
+  function loadBitmap(file) {
+    if (window.createImageBitmap) return createImageBitmap(file).catch(() => loadViaImg(file));
+    return loadViaImg(file);
+  }
+  function loadViaImg(file) {
+    return new Promise((resolve, reject) => {
+      const img = new Image();
+      img.onload = () => resolve(img);
+      img.onerror = () => reject(new Error('decode failed'));
+      img.src = URL.createObjectURL(file);
+    });
+  }
+
+  // compute target dimensions honoring resize box (downscale only)
+  function fitDimensions(w, h) {
+    if (!resizeOn.checked) return { w, h };
+    const mw = parseInt(maxW.value, 10) || Infinity;
+    const mh = parseInt(maxH.value, 10) || Infinity;
+    const scale = Math.min(1, mw / w, mh / h);
+    return { w: Math.max(1, Math.round(w * scale)), h: Math.max(1, Math.round(h * scale)) };
+  }
+
+  function drawToBlob(bmp, w, h, type, q) {
+    const canvas = document.createElement('canvas');
+    canvas.width = w; canvas.height = h;
+    const ctx = canvas.getContext('2d');
+    ctx.imageSmoothingQuality = 'high';
+    if (type === 'image/jpeg') { ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, w, h); }
+    ctx.drawImage(bmp, 0, 0, w, h);
+    return new Promise((res, rej) =>
+      canvas.toBlob(b => b ? res(b) : rej(new Error('encode failed')), type, q));
+  }
+
+  // Encode to meet an optional target byte ceiling.
+  // Strategy: for lossy, binary-search quality; if still too big at min quality,
+  // shrink dimensions and retry. For PNG (lossless), shrink dimensions only.
+  async function encodeToTarget(bmp, baseW, baseH, type, target) {
+    const isLossy = type === 'image/jpeg' || type === 'image/webp';
+
+    if (!target) {
+      const q = isLossy ? quality.value / 100 : undefined;
+      const blob = await drawToBlob(bmp, baseW, baseH, type, q);
+      return { blob, w: baseW, h: baseH };
+    }
+
+    let w = baseW, h = baseH;
+    for (let attempt = 0; attempt < 8; attempt++) {
+      if (isLossy) {
+        // binary search quality at current dimensions
+        let lo = 0.05, hi = quality.value / 100, best = null;
+        for (let i = 0; i < 7; i++) {
+          const mid = (lo + hi) / 2;
+          const blob = await drawToBlob(bmp, w, h, type, mid);
+          if (blob.size <= target) { best = { blob, w, h }; lo = mid; }
+          else { hi = mid; }
+        }
+        if (best) return best;
+        // even lowest quality too big → also try absolute floor
+        const floor = await drawToBlob(bmp, w, h, type, 0.05);
+        if (floor.size <= target) return { blob: floor, w, h };
+      } else {
+        const blob = await drawToBlob(bmp, w, h, type, undefined);
+        if (blob.size <= target) return { blob, w, h };
+      }
+      // shrink and retry
+      w = Math.max(1, Math.round(w * 0.8));
+      h = Math.max(1, Math.round(h * 0.8));
+      if (w < 16 && h < 16) break;
+    }
+    // give up gracefully — return smallest we can make
+    const q = isLossy ? 0.05 : undefined;
+    const blob = await drawToBlob(bmp, w, h, type, q);
+    return { blob, w, h };
+  }
+
+  async function convert(item) {
+    const type = fmtSel.value;
+    const target = parseInt(targetSel.value, 10) || 0;
+    updateRow(item, 'working…');
+    try {
+      const bmp = await loadBitmap(item.file);
+      const { w, h } = fitDimensions(bmp.width, bmp.height);
+      const result = await encodeToTarget(bmp, w, h, type, target);
+      if (bmp.close) bmp.close();
+
+      if (item.converted) URL.revokeObjectURL(item.converted.url);
+      item.converted = {
+        blob: result.blob,
+        url: URL.createObjectURL(result.blob),
+        size: result.blob.size,
+        w: result.w, h: result.h,
+        filename: `${baseName(item.file.name)}.${EXT[type]}`,
+      };
+      updateRow(item, 'done');
+    } catch (err) {
+      updateRow(item, 'failed');
+      console.error(err);
+    }
+    refreshUI();
+  }
+
+  convertAll.addEventListener('click', async () => {
+    convertAll.disabled = true;
+    for (const it of items) {
+      if (!it.converted) await convert(it);
+    }
+    convertAll.disabled = false;
+    refreshUI();
+  });
+
+  downloadAll.addEventListener('click', () => {
+    items.filter(i => i.converted).forEach((it, idx) => {
+      setTimeout(() => {
+        const a = document.createElement('a');
+        a.href = it.converted.url;
+        a.download = it.converted.filename;
+        a.click();
+      }, idx * 150);
+    });
+  });
+
+  clearBtn.addEventListener('click', () => {
+    items.forEach(it => {
+      URL.revokeObjectURL(it.url);
+      if (it.converted) URL.revokeObjectURL(it.converted.url);
+    });
+    items = [];
+    list.innerHTML = '';
+    refreshUI();
+  });
+
+  syncControls();
+  refreshUI();
+})();
+</script>
+</body>
+</html>
